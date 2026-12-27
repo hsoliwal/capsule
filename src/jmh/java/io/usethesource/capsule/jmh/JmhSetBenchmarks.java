@@ -44,7 +44,8 @@ public class JmhSetBenchmarks {
   @Param({"MATCH"})
   public BenchmarkUtils.SampleDataSelection sampleDataSelection;
 
-  @Param
+  @Param({"VF_BIFURCAN", "VF_CLOJURE", "VF_SCALA", "VF_CAPSULE", "VF_BINARY_RELATION",
+      "VF_VAVR", "VF_PAGURO", "VF_DEXX", "VF_PCOLLECTIONS", "VF_GUAVA_IMMUTABLE"})
   public BenchmarkUtils.ValueFactoryFactory valueFactoryFactory;
 
   /*
@@ -370,7 +371,7 @@ public class JmhSetBenchmarks {
 
   @Benchmark
   public void timeUnionRealDuplicate(Blackhole bh) {
-    bh.consume(testSet.union(testSetDeltaDuplicate));
+    bh.consume(testSet.union(testSetRealDuplicate));
   }
 
   @Benchmark
@@ -385,7 +386,7 @@ public class JmhSetBenchmarks {
 
   @Benchmark
   public void timeSubtractRealDuplicate(Blackhole bh) {
-    bh.consume(testSet.subtract(testSetDeltaDuplicate));
+    bh.consume(testSet.subtract(testSetRealDuplicate));
   }
 
   @Benchmark
@@ -400,7 +401,7 @@ public class JmhSetBenchmarks {
 
   @Benchmark
   public void timeIntersectRealDuplicate(Blackhole bh) {
-    bh.consume(testSet.intersect(testSetDeltaDuplicate));
+    bh.consume(testSet.intersect(testSetRealDuplicate));
   }
 
   @Benchmark
