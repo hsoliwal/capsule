@@ -59,8 +59,10 @@ public class PersistentTrieSet<K> implements Set.Immutable<K>, java.io.Serializa
   }
 
   public static final <K> Set.Immutable<K> of(K key0) {
-    final int keyHash0 = key0.hashCode();
+    return singleton(key0, key0.hashCode());
+  }
 
+  private static <K> Set.Immutable<K> singleton(final K key0, final int keyHash0) {
     final int dataMap = CompactSetNode.bitpos(CompactSetNode.mask(keyHash0, 0));
 
     final CompactSetNode<K> newRootNode = CompactSetNode.nodeOf(null, dataMap, key0, keyHash0);
@@ -69,10 +71,15 @@ public class PersistentTrieSet<K> implements Set.Immutable<K>, java.io.Serializa
   }
 
   public static final <K> Set.Immutable<K> of(K key0, K key1) {
-    assert !Objects.equals(key0, key1);
-
     final int keyHash0 = key0.hashCode();
+    if (key0 == key1) {
+      return singleton(key0, keyHash0);
+    }
+
     final int keyHash1 = key1.hashCode();
+    if (keyHash0 == keyHash1 && key0.equals(key1)) {
+      return singleton(key0, keyHash0);
+    }
 
     CompactSetNode<K> newRootNode =
         CompactSetNode.mergeTwoKeyValPairs(key0, keyHash0, key1, keyHash1, 0);
@@ -184,10 +191,62 @@ public class PersistentTrieSet<K> implements Set.Immutable<K>, java.io.Serializa
   }
 
   @Override
+  public Set.Immutable<K> union(final Set.Immutable<K> other) {
+    final PersistentTrieSet<K> trie = trieOperand(other);
+    if (trie == null) {
+      return Set.Immutable.super.union(other);
+    }
+    // The larger operand, or the argument on a tie, supplies the members that both contain.
+    return cachedSize > trie.cachedSize
+        ? TrieSetAlgebra.combine(this, trie, TrieSetAlgebra.Op.UNION)
+        : TrieSetAlgebra.combine(trie, this, TrieSetAlgebra.Op.UNION);
+  }
+
+  @Override
+  public Set.Immutable<K> intersect(final Set.Immutable<K> other) {
+    final PersistentTrieSet<K> trie = trieOperand(other);
+    if (trie == null) {
+      return Set.Immutable.super.intersect(other);
+    }
+    // The smaller operand, or this set on a tie, supplies the members that both contain.
+    return cachedSize <= trie.cachedSize
+        ? TrieSetAlgebra.combine(this, trie, TrieSetAlgebra.Op.INTERSECT)
+        : TrieSetAlgebra.combine(trie, this, TrieSetAlgebra.Op.INTERSECT);
+  }
+
+  @Override
+  public Set.Immutable<K> subtract(final Set.Immutable<K> other) {
+    final PersistentTrieSet<K> trie = trieOperand(other);
+    if (trie == null) {
+      return Set.Immutable.super.subtract(other);
+    }
+    return TrieSetAlgebra.combine(this, trie, TrieSetAlgebra.Op.SUBTRACT);
+  }
+
+  // Use the public operations for subclasses, which may redefine membership.
+  @SuppressWarnings("unchecked")
+  private PersistentTrieSet<K> trieOperand(final java.util.Set<? extends K> other) {
+    if (getClass() != PersistentTrieSet.class
+        || other == null
+        || other.getClass() != PersistentTrieSet.class) {
+      return null;
+    }
+    return (PersistentTrieSet<K>) other;
+  }
+
+  @Override
   public Set.Immutable<K> __insertAll(final java.util.Set<? extends K> set) {
+    final PersistentTrieSet<K> trie = trieOperand(set);
+    if (trie != null) {
+      return TrieSetAlgebra.combine(this, trie, TrieSetAlgebra.Op.UNION);
+    }
+
     final Set.Transient<K> tmpTransient = this.asTransient();
-    tmpTransient.__insertAll(set);
-    return tmpTransient.freeze();
+    if (tmpTransient.__insertAll(set)) {
+      return tmpTransient.freeze();
+    } else {
+      return this;
+    }
   }
 
   @Override
@@ -207,16 +266,32 @@ public class PersistentTrieSet<K> implements Set.Immutable<K>, java.io.Serializa
 
   @Override
   public Set.Immutable<K> __removeAll(final java.util.Set<? extends K> set) {
+    final PersistentTrieSet<K> trie = trieOperand(set);
+    if (trie != null) {
+      return TrieSetAlgebra.combine(this, trie, TrieSetAlgebra.Op.SUBTRACT);
+    }
+
     final Set.Transient<K> tmpTransient = this.asTransient();
-    tmpTransient.__removeAll(set);
-    return tmpTransient.freeze();
+    if (tmpTransient.__removeAll(set)) {
+      return tmpTransient.freeze();
+    } else {
+      return this;
+    }
   }
 
   @Override
   public Set.Immutable<K> __retainAll(final java.util.Set<? extends K> set) {
+    final PersistentTrieSet<K> trie = trieOperand(set);
+    if (trie != null) {
+      return TrieSetAlgebra.combine(this, trie, TrieSetAlgebra.Op.INTERSECT);
+    }
+
     final Set.Transient<K> tmpTransient = this.asTransient();
-    tmpTransient.__retainAll(set);
-    return tmpTransient.freeze();
+    if (tmpTransient.__retainAll(set)) {
+      return tmpTransient.freeze();
+    } else {
+      return this;
+    }
   }
 
   @Override
@@ -1285,7 +1360,7 @@ public class PersistentTrieSet<K> implements Set.Immutable<K>, java.io.Serializa
 
   }
 
-  private static final class HashCollisionSetNode<K> extends CompactSetNode<K> {
+  static final class HashCollisionSetNode<K> extends CompactSetNode<K> {
 
     private final K[] keys;
 
